@@ -1,0 +1,37 @@
+# User-provided copyrighted/proprietary assets
+/assets/*.mo3
+/assets/*.xm
+/assets/*.mod
+/assets/*.it
+/assets/*.s3m
+/assets/*.ogg
+/assets/*.mp3
+/assets/*.wav
+/native/bass*.dll
+/native/libbass*.so
+/native/libbass*.dylib
+
+# Keep placeholder directories in source control
+!/assets/.gitkeep
+!/native/.gitkeep
+
+# Build outputs
+/bin/
+/Installer/bin/
+/Installer/obj/
+
+# Local dotnet/nuget caches created by build.ps1
+/.dotnet_home/
+/.nuget/
+
+# Installed runtime artifacts and backups if copied into this directory
+/PcDynamicMusicMod.dll
+/*.pcdynamicmusic.bak
+
+# Editor/OS noise
+/.vs/
+/.vscode/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
