@@ -1,5 +1,19 @@
 # Third-Party Notices
 
+## Plant Girls vs Zombies
+
+This mod is designed for Plant Girls vs Zombies and interoperates with its
+`Lawn.dll` assembly at build time and runtime. The installer patches selected
+methods in the host game, including music, board update, pause, fade-out, and
+volume paths.
+
+Project/home page:
+
+- <https://ifdian.net/a/plants>
+
+This mod does not include Plant Girls vs Zombies binaries, source code, assets,
+or modified game files. Users must provide their own copy of the game.
+
 ## PvZ-Portable
 
 This mod contains code and implementation details adapted from the dynamic music

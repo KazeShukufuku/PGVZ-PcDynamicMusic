@@ -27,6 +27,9 @@
 动态 BGM 规则、MO3 order 范围、轨道/通道分组、状态机计时以及夜晚曲双流播放
 方案，均改编自 PvZ-Portable 的音乐系统说明和相关源码。
 
+本模组面向[植物娘大战僵尸](https://ifdian.net/a/plants)开发，并在构建和运行时
+与其 `Lawn.dll` 程序集交互。
+
 详细致谢与第三方声明见 `THIRD_PARTY_NOTICES.md`。
 
 ## AI 辅助声明

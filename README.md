@@ -30,6 +30,9 @@ The dynamic BGM behavior, MO3 order ranges, track/channel grouping, state
 machine timings, and night-music two-stream approach are adapted from the
 PvZ-Portable music-system write-up and the related PvZ-Portable source code.
 
+This mod is designed for [Plant Girls vs Zombies](https://ifdian.net/a/plants)
+and interoperates with its `Lawn.dll` assembly at build time and runtime.
+
 See `THIRD_PARTY_NOTICES.md` for attribution details.
 
 ## AI Assistance Notice
