@@ -19,6 +19,7 @@
 /bin/
 /Installer/bin/
 /Installer/obj/
+/.refs/
 
 # Local dotnet/nuget caches created by build.ps1
 /.dotnet_home/

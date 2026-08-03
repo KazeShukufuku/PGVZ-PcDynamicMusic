@@ -17,8 +17,93 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Lawn;
+using MonoMod.RuntimeDetour;
 
 namespace PcDynamicMusicMod;
+
+public static class StartupHook
+{
+    private static readonly List<IDisposable> Hooks = new();
+
+    public static void Initialize()
+    {
+        try
+        {
+            Hooks.Add(new Hook(InstanceMethod(typeof(Music), "MusicInit"), HookMethod(nameof(MusicInitHook))));
+            Hooks.Add(new Hook(InstanceMethod(typeof(Music), "PlayMusic", typeof(MusicTune)), HookMethod(nameof(PlayMusicHook))));
+            Hooks.Add(new Hook(InstanceMethod(typeof(Music), "StopAllMusic"), HookMethod(nameof(StopAllMusicHook))));
+            Hooks.Add(new Hook(InstanceMethod(typeof(Music), "FadeOut", typeof(int)), HookMethod(nameof(FadeOutHook))));
+            Hooks.Add(new Hook(InstanceMethod(typeof(Music), "GameMusicPause", typeof(bool)), HookMethod(nameof(GameMusicPauseHook))));
+            Hooks.Add(new Hook(InstanceMethod(typeof(Board), "Update"), HookMethod(nameof(BoardUpdateHook))));
+            Hooks.Add(new Hook(InstanceMethod(typeof(LawnApp), "SetMusicVolume", typeof(double)), HookMethod(nameof(SetMusicVolumeHook))));
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("[PcDynamicMusic] Failed to install runtime hooks: " + ex);
+        }
+    }
+
+    private static MethodInfo InstanceMethod(Type type, string name, params Type[] parameterTypes)
+    {
+        return type.GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, parameterTypes, null) ??
+            throw new MissingMethodException(type.FullName, name);
+    }
+
+    private static MethodInfo HookMethod(string name)
+    {
+        return typeof(StartupHook).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic) ??
+            throw new MissingMethodException(typeof(StartupHook).FullName, name);
+    }
+
+    private delegate void MusicInitOrig(Music music);
+    private static void MusicInitHook(MusicInitOrig orig, Music music)
+    {
+        orig(music);
+        Entry.MusicInit(music);
+    }
+
+    private delegate void PlayMusicOrig(Music music, MusicTune tune);
+    private static void PlayMusicHook(PlayMusicOrig orig, Music music, MusicTune tune)
+    {
+        if (!Entry.PlayMusic(music, tune))
+            orig(music, tune);
+    }
+
+    private delegate void StopAllMusicOrig(Music music);
+    private static void StopAllMusicHook(StopAllMusicOrig orig, Music music)
+    {
+        Entry.StopAllMusic();
+        orig(music);
+    }
+
+    private delegate void FadeOutOrig(Music music, int duration);
+    private static void FadeOutHook(FadeOutOrig orig, Music music, int duration)
+    {
+        Entry.FadeOut(music, duration);
+        orig(music, duration);
+    }
+
+    private delegate void GameMusicPauseOrig(Music music, bool pause);
+    private static void GameMusicPauseHook(GameMusicPauseOrig orig, Music music, bool pause)
+    {
+        if (!Entry.GameMusicPause(music, pause))
+            orig(music, pause);
+    }
+
+    private delegate void BoardUpdateOrig(Board board);
+    private static void BoardUpdateHook(BoardUpdateOrig orig, Board board)
+    {
+        orig(board);
+        Entry.Update(board);
+    }
+
+    private delegate void SetMusicVolumeOrig(LawnApp app, double volume);
+    private static void SetMusicVolumeHook(SetMusicVolumeOrig orig, LawnApp app, double volume)
+    {
+        orig(app, volume);
+        Entry.SetMusicVolume(volume);
+    }
+}
 
 public static class Entry
 {
