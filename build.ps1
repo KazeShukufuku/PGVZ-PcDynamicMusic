@@ -3,8 +3,6 @@ $ErrorActionPreference = "Stop"
 $ModRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $GameRoot = (Resolve-Path (Join-Path $ModRoot "..\..")).Path
 $DotnetRoot = Split-Path -Parent (Get-Command dotnet).Source
-$SdkDir = Join-Path $DotnetRoot "sdk\10.0.302"
-$Csc = Join-Path $SdkDir "Roslyn\bincore\csc.dll"
 $OutDir = Join-Path $ModRoot "bin"
 $OutDll = Join-Path $OutDir "PcDynamicMusicMod.dll"
 $RefDir = Join-Path $ModRoot ".refs"
@@ -18,6 +16,29 @@ New-Item -ItemType Directory -Force -Path (Join-Path $ModRoot ".nuget") | Out-Nu
 $env:DOTNET_CLI_HOME = Join-Path $ModRoot ".dotnet_home"
 $env:NUGET_PACKAGES = Join-Path $ModRoot ".nuget"
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+
+function Get-CscPath {
+  $sdks = dotnet --list-sdks | ForEach-Object {
+    if ($_ -match '^(?<Version>\S+)\s+\[(?<Path>.+)\]$') {
+      [PSCustomObject]@{
+        Version = [Version]$Matches.Version.Split('-')[0]
+        Path = $Matches.Path
+        OriginalVersion = $Matches.Version
+      }
+    }
+  } | Sort-Object Version -Descending
+
+  foreach ($sdk in $sdks) {
+    $candidate = Join-Path (Join-Path $sdk.Path $sdk.OriginalVersion) "Roslyn\bincore\csc.dll"
+    if (Test-Path $candidate) {
+      return $candidate
+    }
+  }
+
+  throw "Could not find csc.dll under any installed .NET SDK. Install a .NET SDK and make sure dotnet --list-sdks reports it."
+}
+
+$Csc = Get-CscPath
 
 function Get-BundleHeaderOffset {
   param([string]$Path)
