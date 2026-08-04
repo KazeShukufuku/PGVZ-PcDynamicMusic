@@ -17,7 +17,6 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Lawn;
-using Microsoft.Xna.Framework.Media;
 using MonoMod.RuntimeDetour;
 
 namespace PcDynamicMusicMod;
@@ -25,9 +24,14 @@ namespace PcDynamicMusicMod;
 internal static class ModLog
 {
     private static readonly string LogPath = Path.Combine(AppContext.BaseDirectory, "mods", "PcDynamicMusic", "PcDynamicMusic.log");
+    private static readonly string ConfigPath = Path.Combine(AppContext.BaseDirectory, "mods", "PcDynamicMusic", "PcDynamicMusic.ini");
+    private static readonly bool Enabled = ReadEnabled();
 
     public static void Info(string message)
     {
+        if (!Enabled)
+            return;
+
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
@@ -42,13 +46,49 @@ internal static class ModLog
     {
         Info(message + ": " + ex);
     }
+
+    private static bool ReadEnabled()
+    {
+        try
+        {
+            string? envValue = Environment.GetEnvironmentVariable("PCDYNAMICMUSIC_LOG");
+            if (IsEnabledValue(envValue))
+                return true;
+
+            if (!File.Exists(ConfigPath))
+                return false;
+
+            foreach (string line in File.ReadAllLines(ConfigPath))
+            {
+                string trimmed = line.Trim();
+                if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
+                    continue;
+
+                string[] parts = trimmed.Split('=', 2);
+                if (parts.Length == 2 &&
+                    string.Equals(parts[0].Trim(), "EnableLog", StringComparison.OrdinalIgnoreCase))
+                    return IsEnabledValue(parts[1].Trim());
+            }
+        }
+        catch
+        {
+        }
+
+        return false;
+    }
+
+    private static bool IsEnabledValue(string? value)
+    {
+        return string.Equals(value, "1", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(value, "on", StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 public static class StartupHook
 {
     private static readonly List<IDisposable> Hooks = new();
-    private static int _playMusicHookCalls;
-    private static int _mediaPlayerHookCalls;
     private static int _xnaPlayMusicHookCalls;
 
     public static void Initialize()
@@ -57,10 +97,6 @@ public static class StartupHook
         {
             ModLog.Info("StartupHook.Initialize begin");
             AddHook(InstanceMethod(typeof(Music), "MusicInit"), (MusicInitHookDelegate)MusicInitHook);
-            AddHook(InstanceMethod(typeof(Music), "PlayMusic", typeof(MusicTune)), (PlayMusicHookDelegate)PlayMusicHook);
-            AddHook(InstanceMethod(typeof(Music), "MakeSureMusicIsPlaying", typeof(MusicTune)), (MakeSureMusicIsPlayingHookDelegate)MakeSureMusicIsPlayingHook);
-            AddHook(InstanceMethod(typeof(Music), "StopAllMusic"), (StopAllMusicHookDelegate)StopAllMusicHook);
-            AddHook(InstanceMethod(typeof(Music), "FadeOut", typeof(int)), (FadeOutHookDelegate)FadeOutHook);
             AddHook(InstanceMethod(typeof(Music), "GameMusicPause", typeof(bool)), (GameMusicPauseHookDelegate)GameMusicPauseHook);
             AddHook(InstanceMethod(typeof(Board), "Update"), (BoardUpdateHookDelegate)BoardUpdateHook);
             AddHook(InstanceMethod(typeof(LawnApp), "SetMusicVolume", typeof(double)), (SetMusicVolumeHookDelegate)SetMusicVolumeHook);
@@ -70,7 +106,6 @@ public static class StartupHook
             TryAddHook(InstanceMethod(xnaMusicInterface, "StopMusic", typeof(float)), (XNAMusicStopMusicHookDelegate)XNAMusicStopMusicHook);
             TryAddHook(InstanceMethod(xnaMusicInterface, "PauseMusic"), (XNAMusicPauseHookDelegate)XNAMusicPauseHook);
             TryAddHook(InstanceMethod(xnaMusicInterface, "ResumeMusic"), (XNAMusicResumeHookDelegate)XNAMusicResumeHook);
-            TryAddHook(StaticMethod(typeof(MediaPlayer), "Play", typeof(Song)), (MediaPlayerPlayHookDelegate)MediaPlayerPlayHook);
             ModLog.Info("StartupHook.Initialize installed hooks: " + Hooks.Count);
         }
         catch (Exception ex)
@@ -106,68 +141,12 @@ public static class StartupHook
             throw new MissingMethodException(type.FullName, name);
     }
 
-    private static MethodInfo StaticMethod(Type type, string name, params Type[] parameterTypes)
-    {
-        return type.GetMethod(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, parameterTypes, null) ??
-            throw new MissingMethodException(type.FullName, name);
-    }
-
-    private static MethodInfo HookMethod(string name)
-    {
-        return typeof(StartupHook).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic) ??
-            throw new MissingMethodException(typeof(StartupHook).FullName, name);
-    }
-
     private delegate void MusicInitOrig(Music music);
     private delegate void MusicInitHookDelegate(MusicInitOrig orig, Music music);
     private static void MusicInitHook(MusicInitOrig orig, Music music)
     {
         orig(music);
         Entry.MusicInit(music);
-    }
-
-    private delegate void PlayMusicOrig(Music music, MusicTune tune);
-    private delegate void PlayMusicHookDelegate(PlayMusicOrig orig, Music music, MusicTune tune);
-    private static void PlayMusicHook(PlayMusicOrig orig, Music music, MusicTune tune)
-    {
-        if (_playMusicHookCalls < 20)
-        {
-            _playMusicHookCalls++;
-            ModLog.Info("PlayMusic hook called: " + tune);
-        }
-
-        if (!Entry.PlayMusic(music, tune))
-            orig(music, tune);
-    }
-
-    private delegate void MakeSureMusicIsPlayingOrig(Music music, MusicTune tune);
-    private delegate void MakeSureMusicIsPlayingHookDelegate(MakeSureMusicIsPlayingOrig orig, Music music, MusicTune tune);
-    private static void MakeSureMusicIsPlayingHook(MakeSureMusicIsPlayingOrig orig, Music music, MusicTune tune)
-    {
-        ModLog.Info("MakeSureMusicIsPlaying hook called: " + tune);
-
-        if (music.mCurMusicTune == tune)
-            return;
-
-        music.StopAllMusic();
-        if (!Entry.PlayMusic(music, tune))
-            orig(music, tune);
-    }
-
-    private delegate void StopAllMusicOrig(Music music);
-    private delegate void StopAllMusicHookDelegate(StopAllMusicOrig orig, Music music);
-    private static void StopAllMusicHook(StopAllMusicOrig orig, Music music)
-    {
-        Entry.StopAllMusic();
-        orig(music);
-    }
-
-    private delegate void FadeOutOrig(Music music, int duration);
-    private delegate void FadeOutHookDelegate(FadeOutOrig orig, Music music, int duration);
-    private static void FadeOutHook(FadeOutOrig orig, Music music, int duration)
-    {
-        Entry.FadeOut(music, duration);
-        orig(music, duration);
     }
 
     private delegate void GameMusicPauseOrig(Music music, bool pause);
@@ -232,24 +211,12 @@ public static class StartupHook
             orig(musicInterface);
     }
 
-    private delegate void MediaPlayerPlayOrig(Song song);
-    private delegate void MediaPlayerPlayHookDelegate(MediaPlayerPlayOrig orig, Song song);
-    private static void MediaPlayerPlayHook(MediaPlayerPlayOrig orig, Song song)
-    {
-        if (_mediaPlayerHookCalls < 40)
-        {
-            _mediaPlayerHookCalls++;
-            ModLog.Info("MediaPlayer.Play hook called: currentTune=" + Entry.CurrentTuneForLog);
-        }
-
-        if (!Entry.PlayCurrentMusicTune())
-            orig(song);
-    }
 }
 
 public static class Entry
 {
     private static readonly DynamicMusicPlayer Player = new();
+    private static readonly FieldInfo? MusicPausedField = typeof(Music).GetField("mPaused", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
     private static bool _reportedMissing;
     private static Music? _currentMusic;
 
@@ -301,39 +268,19 @@ public static class Entry
         return PlayMusic(music, tune);
     }
 
-    public static string CurrentTuneForLog => _currentMusic?.mCurMusicTune.ToString() ?? "<none>";
-
-    public static bool PlayCurrentMusicTune()
-    {
-        Music? music = _currentMusic;
-        if (music == null)
-        {
-            ModLog.Info("Cannot play current tune without current Music instance.");
-            return false;
-        }
-
-        MusicTune tune = music.mCurMusicTune;
-        ModLog.Info("MediaPlayer fallback mapped current tune: " + tune);
-        return PlayMusic(music, tune);
-    }
-
     public static void StopAllMusic()
     {
         Player.Stop();
     }
 
-    public static void FadeOut(Music music, int duration)
-    {
-        Player.SetLevelContext(DynamicMusicPlayer.GetLevelKey(music));
-        Player.Stop();
-    }
-
     public static bool GameMusicPause(Music music, bool pause)
     {
+        _currentMusic = music;
         if (!Player.Active)
             return false;
 
         Player.SetPaused(pause);
+        MusicPausedField?.SetValue(music, pause);
         return true;
     }
 
@@ -474,6 +421,13 @@ internal sealed class DynamicMusicPlayer
         TuneProfile? profile = GetTuneProfile(tune);
         if (profile == null)
             return false;
+
+        if (_active && _currentTune == tune && SameLevelKey(_currentLevelKey, levelKey))
+        {
+            SetLevelContext(levelKey);
+            SetPaused(false);
+            return true;
+        }
 
         Stop();
         if (!LoadMusicHandles())
@@ -908,6 +862,11 @@ internal sealed class DynamicMusicPlayer
         if (value > 1.0f)
             return 1.0f;
         return value;
+    }
+
+    private static bool SameLevelKey(string? left, string? right)
+    {
+        return string.Equals(left ?? string.Empty, right ?? string.Empty, StringComparison.Ordinal);
     }
 
     private static TuneProfile? GetTuneProfile(MusicTune tune)

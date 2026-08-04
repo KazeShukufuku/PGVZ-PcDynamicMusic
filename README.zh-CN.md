@@ -64,9 +64,29 @@ powershell -ExecutionPolicy Bypass -File .\mods\PcDynamicMusic\install.ps1
 安装器会创建：
 
 ```text
-Lawn.dll.pcdynamicmusic.bak
-Lawn.deps.json.pcdynamicmusic.bak
 PcDynamicMusicMod.dll
+mods/PcDynamicMusic/.backup/Lawn.exe.pcdynamicmusic.bak
+mods/PcDynamicMusic/.patched/Lawn.deps.json
+mods/PcDynamicMusic/.patched/Lawn.runtimeconfig.json
+mods/PcDynamicMusic/PcDynamicMusic.ini
+```
+
+日志默认关闭。需要诊断日志时，编辑：
+
+```text
+mods/PcDynamicMusic/PcDynamicMusic.ini
+```
+
+并设置：
+
+```ini
+EnableLog=true
+```
+
+日志会写入：
+
+```text
+mods/PcDynamicMusic/PcDynamicMusic.log
 ```
 
 ## 卸载

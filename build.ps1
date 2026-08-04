@@ -160,7 +160,7 @@ function Get-Net6RefDir {
 $LawnRef = Join-Path $GameRoot "Lawn.dll"
 if (!(Test-Path $LawnRef)) {
   $BundlePath = Join-Path $GameRoot "Lawn.exe"
-  Extract-BundleEntries $BundlePath $RefDir @("Lawn.dll", "MonoMod.RuntimeDetour.dll", "MonoMod.Utils.dll", "MonoGame.Framework.dll")
+  Extract-BundleEntries $BundlePath $RefDir @("Lawn.dll", "MonoMod.RuntimeDetour.dll", "MonoMod.Utils.dll")
   $LawnRef = Join-Path $RefDir "Lawn.dll"
 }
 
@@ -191,15 +191,6 @@ if (!(Test-Path $RuntimeDetourRef)) {
   throw "Could not find or extract MonoMod.RuntimeDetour.dll."
 }
 $Refs += "/r:$RuntimeDetourRef"
-$MonoGameRef = Join-Path $RefDir "MonoGame.Framework.dll"
-if (!(Test-Path $MonoGameRef)) {
-  $BundlePath = Join-Path $GameRoot "Lawn.exe"
-  Extract-BundleEntries $BundlePath $RefDir @("MonoGame.Framework.dll")
-}
-if (!(Test-Path $MonoGameRef)) {
-  throw "Could not find or extract MonoGame.Framework.dll."
-}
-$Refs += "/r:$MonoGameRef"
 $Sources = Get-ChildItem -Path (Join-Path $ModRoot "src") -Filter "*.cs" |
   ForEach-Object { $_.FullName }
 

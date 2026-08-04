@@ -4,40 +4,62 @@ $ModRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $GameRoot = (Resolve-Path (Join-Path $ModRoot "..\..")).Path
 
 $Lawn = Join-Path $GameRoot "Lawn.dll"
-$Backup = "$Lawn.pcdynamicmusic.bak"
 $Deps = Join-Path $GameRoot "Lawn.deps.json"
-$DepsBackup = "$Deps.pcdynamicmusic.bak"
 $RuntimeConfig = Join-Path $GameRoot "Lawn.runtimeconfig.json"
-$RuntimeConfigBackup = "$RuntimeConfig.pcdynamicmusic.bak"
 $LawnExe = Join-Path $GameRoot "Lawn.exe"
-$ExeBackup = "$LawnExe.pcdynamicmusic.bak"
-$SingleFileInstall = Test-Path $ExeBackup
+$RuntimeMod = Join-Path $GameRoot "PcDynamicMusicMod.dll"
+$PatchWorkDir = Join-Path $ModRoot ".patched"
+$BackupDir = Join-Path $ModRoot ".backup"
 
-if (!(Test-Path $Backup) -and !(Test-Path $DepsBackup) -and !(Test-Path $RuntimeConfigBackup) -and !(Test-Path $ExeBackup)) {
-  throw "Backup not found."
+function Get-BackupPath {
+  param([string]$Path)
+  Join-Path $BackupDir ((Split-Path -Leaf $Path) + ".pcdynamicmusic.bak")
 }
 
-if (Test-Path $Backup) {
-  Copy-Item -Force $Backup $Lawn
-  Write-Host "Restored $Lawn"
+function Get-LegacyBackupPath {
+  param([string]$Path)
+  "$Path.pcdynamicmusic.bak"
 }
 
-if (Test-Path $DepsBackup) {
-  Copy-Item -Force $DepsBackup $Deps
-  Write-Host "Restored $Deps"
+function Test-Backup {
+  param([string]$Path)
+  (Test-Path (Get-BackupPath $Path)) -or (Test-Path (Get-LegacyBackupPath $Path))
 }
 
-if (Test-Path $RuntimeConfigBackup) {
-  Copy-Item -Force $RuntimeConfigBackup $RuntimeConfig
-  Write-Host "Restored $RuntimeConfig"
+function Restore-BackupIfPresent {
+  param([string]$Path)
+
+  $Backup = Get-BackupPath $Path
+  if (!(Test-Path $Backup)) {
+    $Backup = Get-LegacyBackupPath $Path
+  }
+
+  if (Test-Path $Backup) {
+    Copy-Item -Force $Backup $Path
+    Write-Host "Restored $Path"
+  }
 }
 
-if (Test-Path $ExeBackup) {
-  Copy-Item -Force $ExeBackup $LawnExe
-  Write-Host "Restored $LawnExe"
+function Remove-BackupIfPresent {
+  param([string]$Path)
+  Remove-Item -Force -ErrorAction SilentlyContinue (Get-BackupPath $Path)
+  Remove-Item -Force -ErrorAction SilentlyContinue (Get-LegacyBackupPath $Path)
 }
 
-Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $GameRoot "PcDynamicMusicMod.dll")
+$SingleFileInstall = Test-Backup $LawnExe
+$HasBackup = (Test-Backup $Lawn) -or (Test-Backup $Deps) -or (Test-Backup $RuntimeConfig) -or (Test-Backup $LawnExe)
+
+if (!$HasBackup -and !(Test-Path $RuntimeMod) -and !(Test-Path $PatchWorkDir)) {
+  throw "PcDynamicMusicMod install artifacts not found."
+}
+
+Restore-BackupIfPresent $Lawn
+Restore-BackupIfPresent $Deps
+Restore-BackupIfPresent $RuntimeConfig
+Restore-BackupIfPresent $LawnExe
+
+Remove-Item -Force -ErrorAction SilentlyContinue $RuntimeMod
+Write-Host "Removed $RuntimeMod"
 
 if ($SingleFileInstall) {
   Remove-Item -Force -ErrorAction SilentlyContinue $Lawn
@@ -46,8 +68,22 @@ if ($SingleFileInstall) {
   Write-Host "Removed extracted Lawn.dll, Lawn.deps.json, and Lawn.runtimeconfig.json"
 }
 
-Remove-Item -Force -ErrorAction SilentlyContinue $Backup
-Remove-Item -Force -ErrorAction SilentlyContinue $DepsBackup
-Remove-Item -Force -ErrorAction SilentlyContinue $RuntimeConfigBackup
-Remove-Item -Force -ErrorAction SilentlyContinue $ExeBackup
-Write-Host "Removed PcDynamicMusic backup files"
+if (Test-Path $PatchWorkDir) {
+  Remove-Item -LiteralPath $PatchWorkDir -Recurse -Force
+  Write-Host "Removed $PatchWorkDir"
+}
+
+Remove-BackupIfPresent $Lawn
+Remove-BackupIfPresent $Deps
+Remove-BackupIfPresent $RuntimeConfig
+Remove-BackupIfPresent $LawnExe
+
+if (Test-Path $BackupDir) {
+  $Remaining = @(Get-ChildItem -LiteralPath $BackupDir -Force)
+  if ($Remaining.Count -eq 0) {
+    Remove-Item -LiteralPath $BackupDir -Force
+    Write-Host "Removed $BackupDir"
+  }
+}
+
+Write-Host "Uninstalled PcDynamicMusicMod."

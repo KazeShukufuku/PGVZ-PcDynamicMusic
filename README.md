@@ -70,9 +70,29 @@ powershell -ExecutionPolicy Bypass -File .\mods\PcDynamicMusic\install.ps1
 The installer creates:
 
 ```text
-Lawn.dll.pcdynamicmusic.bak
-Lawn.deps.json.pcdynamicmusic.bak
 PcDynamicMusicMod.dll
+mods/PcDynamicMusic/.backup/Lawn.exe.pcdynamicmusic.bak
+mods/PcDynamicMusic/.patched/Lawn.deps.json
+mods/PcDynamicMusic/.patched/Lawn.runtimeconfig.json
+mods/PcDynamicMusic/PcDynamicMusic.ini
+```
+
+Logging is off by default. To enable diagnostic logs, edit:
+
+```text
+mods/PcDynamicMusic/PcDynamicMusic.ini
+```
+
+and set:
+
+```ini
+EnableLog=true
+```
+
+Logs are written to:
+
+```text
+mods/PcDynamicMusic/PcDynamicMusic.log
 ```
 
 ## Uninstall

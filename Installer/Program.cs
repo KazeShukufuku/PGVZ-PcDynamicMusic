@@ -12,11 +12,20 @@ string lawnPath = Path.Combine(gameRoot, "Lawn.dll");
 string depsPath = Path.Combine(gameRoot, "Lawn.deps.json");
 string runtimeConfigPath = Path.Combine(gameRoot, "Lawn.runtimeconfig.json");
 string lawnExePath = Path.Combine(gameRoot, "Lawn.exe");
+string modRoot = Path.Combine(gameRoot, "mods", "PcDynamicMusic");
+string patchWorkDir = Path.Combine(modRoot, ".patched");
+string backupDir = Path.Combine(modRoot, ".backup");
+string configPath = Path.Combine(modRoot, "PcDynamicMusic.ini");
 string modPath = Path.Combine(gameRoot, "PcDynamicMusicMod.dll");
 string sourceModPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "bin", "PcDynamicMusicMod.dll"));
 
 if (!File.Exists(sourceModPath))
     throw new FileNotFoundException("Build PcDynamicMusicMod.dll before installing.", sourceModPath);
+
+Directory.CreateDirectory(modRoot);
+Directory.CreateDirectory(backupDir);
+EnsureDefaultConfig(configPath);
+bool hadSingleFileInstall = File.Exists(BackupPath(lawnExePath)) || File.Exists(LegacyBackupPath(lawnExePath));
 
 RestoreBackupIfPresent(lawnPath);
 RestoreBackupIfPresent(depsPath);
@@ -24,8 +33,16 @@ RestoreBackupIfPresent(runtimeConfigPath);
 RestoreBackupIfPresent(lawnExePath);
 
 bool patchBundle = File.Exists(lawnExePath) && BundleEditor.IsBundle(lawnExePath);
-if ((!File.Exists(lawnPath) || !File.Exists(depsPath) || !File.Exists(runtimeConfigPath)) && patchBundle)
-    BundleEditor.ExtractEntries(lawnExePath, gameRoot, "Lawn.dll", "Lawn.deps.json", "Lawn.runtimeconfig.json");
+if (patchBundle)
+{
+    if (hadSingleFileInstall)
+        RemoveLegacySingleFileArtifacts(lawnPath, depsPath, runtimeConfigPath);
+
+    Directory.CreateDirectory(patchWorkDir);
+    BundleEditor.ExtractEntries(lawnExePath, patchWorkDir, "Lawn.deps.json", "Lawn.runtimeconfig.json");
+    depsPath = Path.Combine(patchWorkDir, "Lawn.deps.json");
+    runtimeConfigPath = Path.Combine(patchWorkDir, "Lawn.runtimeconfig.json");
+}
 
 if (!File.Exists(depsPath))
     throw new FileNotFoundException("Could not find Lawn.deps.json", depsPath);
@@ -34,21 +51,29 @@ if (!File.Exists(runtimeConfigPath))
 
 File.Copy(sourceModPath, modPath, overwrite: true);
 
-string backupPath = lawnPath + ".pcdynamicmusic.bak";
-if (File.Exists(lawnPath) && !File.Exists(backupPath))
+string backupPath = BackupPath(lawnPath);
+if (!patchBundle && File.Exists(lawnPath) && !File.Exists(backupPath))
     File.Copy(lawnPath, backupPath);
+if (!patchBundle)
+    DeleteLegacyBackup(lawnPath);
 
-string depsBackupPath = depsPath + ".pcdynamicmusic.bak";
-if (!File.Exists(depsBackupPath))
+string depsBackupPath = BackupPath(depsPath);
+if (!patchBundle && !File.Exists(depsBackupPath))
     File.Copy(depsPath, depsBackupPath);
+if (!patchBundle)
+    DeleteLegacyBackup(depsPath);
 
-string runtimeConfigBackupPath = runtimeConfigPath + ".pcdynamicmusic.bak";
-if (!File.Exists(runtimeConfigBackupPath))
+string runtimeConfigBackupPath = BackupPath(runtimeConfigPath);
+if (!patchBundle && !File.Exists(runtimeConfigBackupPath))
     File.Copy(runtimeConfigPath, runtimeConfigBackupPath);
+if (!patchBundle)
+    DeleteLegacyBackup(runtimeConfigPath);
 
-string exeBackupPath = lawnExePath + ".pcdynamicmusic.bak";
+string exeBackupPath = BackupPath(lawnExePath);
 if (patchBundle && !File.Exists(exeBackupPath))
     File.Copy(lawnExePath, exeBackupPath);
+if (patchBundle)
+    DeleteLegacyBackup(lawnExePath);
 
 PatchDepsJson(depsPath);
 PatchRuntimeConfigJson(runtimeConfigPath);
@@ -65,11 +90,19 @@ if (patchBundle)
 Console.WriteLine("Installed PcDynamicMusicMod.");
 if (File.Exists(backupPath))
     Console.WriteLine("Backup: " + backupPath);
-Console.WriteLine("Deps backup: " + depsBackupPath);
-Console.WriteLine("Runtime config backup: " + runtimeConfigBackupPath);
+if (!patchBundle)
+{
+    Console.WriteLine("Deps backup: " + depsBackupPath);
+    Console.WriteLine("Runtime config backup: " + runtimeConfigBackupPath);
+}
 if (patchBundle)
+{
     Console.WriteLine("Bundle backup: " + exeBackupPath);
+    Console.WriteLine("Patch work dir: " + patchWorkDir);
+    Console.WriteLine("Backup dir: " + backupDir);
+}
 Console.WriteLine("Runtime: " + modPath);
+Console.WriteLine("Config: " + configPath);
 
 string FindGameRoot()
 {
@@ -78,9 +111,47 @@ string FindGameRoot()
 
 void RestoreBackupIfPresent(string path)
 {
-    string backup = path + ".pcdynamicmusic.bak";
+    string backup = BackupPath(path);
+    if (!File.Exists(backup))
+        backup = LegacyBackupPath(path);
     if (File.Exists(backup))
         File.Copy(backup, path, overwrite: true);
+}
+
+void RemoveLegacySingleFileArtifacts(params string[] paths)
+{
+    foreach (string path in paths)
+    {
+        if (File.Exists(path))
+            File.Delete(path);
+        DeleteLegacyBackup(path);
+    }
+}
+
+string BackupPath(string path)
+{
+    return Path.Combine(backupDir, Path.GetFileName(path) + ".pcdynamicmusic.bak");
+}
+
+string LegacyBackupPath(string path)
+{
+    return path + ".pcdynamicmusic.bak";
+}
+
+void DeleteLegacyBackup(string path)
+{
+    string legacyBackup = LegacyBackupPath(path);
+    if (File.Exists(legacyBackup))
+        File.Delete(legacyBackup);
+}
+
+void EnsureDefaultConfig(string path)
+{
+    if (File.Exists(path))
+        return;
+
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllText(path, "# PcDynamicMusic config\nEnableLog=false\n");
 }
 
 void PatchRuntimeConfigJson(string path)
