@@ -7,7 +7,8 @@
 
 用于[植物娘大战僵尸](https://ifdian.net/a/plants)的 PC 风格动态背景音乐模组。
 
-本模组会向 `Lawn.dll` 注入少量 hook，并使用 BASS 播放 PC 版原始
+本模组会修改游戏打包内的 `Lawn.deps.json` 和 `Lawn.runtimeconfig.json`
+来加载 .NET startup hook，再通过 RuntimeDetour 与 BASS 播放 PC 版原始
 `mainmusic.mo3`。它复刻了 PvZ-Portable 风格的动态音乐规则：
 
 - 当棋盘上可见、存活的敌方僵尸数量 `>= 10` 时，进入激烈段。
@@ -27,8 +28,8 @@
 动态 BGM 规则、MO3 order 范围、轨道/通道分组、状态机计时以及夜晚曲双流播放
 方案，均改编自 PvZ-Portable 的音乐系统说明和相关源码。
 
-本模组面向[植物娘大战僵尸](https://ifdian.net/a/plants)开发，并在构建和运行时
-与其 `Lawn.dll` 程序集交互。
+本模组面向[植物娘大战僵尸](https://ifdian.net/a/plants)开发，并在构建时
+与其 `Lawn.dll` 程序集交互，运行时则通过 detour 接管相关音乐方法。
 
 详细致谢与第三方声明见 `THIRD_PARTY_NOTICES.md`。
 

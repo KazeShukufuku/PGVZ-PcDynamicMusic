@@ -3,9 +3,10 @@
 ## Plant Girls vs Zombies
 
 This mod is designed for Plant Girls vs Zombies and interoperates with its
-`Lawn.dll` assembly at build time and runtime. The installer patches selected
-methods in the host game, including music, board update, pause, fade-out, and
-volume paths.
+`Lawn.dll` assembly at build time. The installer patches the game's bundled
+`Lawn.deps.json` and `Lawn.runtimeconfig.json` so the mod can load through a
+.NET startup hook; at runtime the mod uses detours for music, board update,
+pause, and volume paths.
 
 Project/home page:
 

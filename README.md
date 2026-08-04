@@ -7,8 +7,10 @@
 
 Dynamic PC-style music mod for [Plant Girls vs Zombies](https://ifdian.net/a/plants).
 
-The mod injects a small hook into `Lawn.dll` and uses BASS to play the original
-PC `mainmusic.mo3` file. It mirrors the PvZ-Portable dynamic music rules:
+The mod patches the game's bundled `Lawn.deps.json` and
+`Lawn.runtimeconfig.json` to load a .NET startup hook, then uses
+RuntimeDetour and BASS to play the original PC `mainmusic.mo3` file. It mirrors
+the PvZ-Portable dynamic music rules:
 
 - Enter burst when visible, living enemy zombies on the board are `>= 10`.
 - Leave burst when that count drops below `4`.
@@ -31,7 +33,8 @@ machine timings, and night-music two-stream approach are adapted from the
 PvZ-Portable music-system write-up and the related PvZ-Portable source code.
 
 This mod is designed for [Plant Girls vs Zombies](https://ifdian.net/a/plants)
-and interoperates with its `Lawn.dll` assembly at build time and runtime.
+and interoperates with its `Lawn.dll` assembly at build time and through
+runtime detours.
 
 See `THIRD_PARTY_NOTICES.md` for attribution details.
 
