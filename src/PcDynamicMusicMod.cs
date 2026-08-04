@@ -276,10 +276,20 @@ public static class Entry
     public static bool GameMusicPause(Music music, bool pause)
     {
         _currentMusic = music;
-        if (!Player.Active)
-            return false;
 
-        Player.SetPaused(pause);
+        if (pause)
+        {
+            if (!Player.Active)
+                return false;
+
+            Player.PausePlayback();
+        }
+        else
+        {
+            if (!Player.ResumePlayback(music.mCurMusicTune, DynamicMusicPlayer.GetLevelKey(music)))
+                return false;
+        }
+
         MusicPausedField?.SetValue(music, pause);
         return true;
     }
@@ -289,7 +299,7 @@ public static class Entry
         if (!Player.Active)
             return false;
 
-        Player.SetPaused(true);
+        Player.PausePlayback();
         return true;
     }
 
@@ -298,7 +308,8 @@ public static class Entry
         if (!Player.Active)
             return false;
 
-        Player.SetPaused(false);
+        Music? music = _currentMusic;
+        Player.ResumePlayback(music?.mCurMusicTune ?? MusicTune.None, music == null ? null : DynamicMusicPlayer.GetLevelKey(music));
         return true;
     }
 
@@ -424,9 +435,7 @@ internal sealed class DynamicMusicPlayer
 
         if (_active && _currentTune == tune && SameLevelKey(_currentLevelKey, levelKey))
         {
-            SetLevelContext(levelKey);
-            SetPaused(false);
-            return true;
+            return ResumePlayback(tune, levelKey);
         }
 
         Stop();
@@ -537,6 +546,31 @@ internal sealed class DynamicMusicPlayer
         }
 
         _paused = paused;
+    }
+
+    public void PausePlayback()
+    {
+        SetPaused(true);
+    }
+
+    public bool ResumePlayback(MusicTune tune, string? levelKey)
+    {
+        if (_active)
+        {
+            if (tune == MusicTune.None || _currentTune == tune)
+            {
+                SetLevelContext(levelKey);
+                SetPaused(false);
+                return true;
+            }
+
+            return false;
+        }
+
+        if (tune == MusicTune.None || string.IsNullOrEmpty(levelKey))
+            return false;
+
+        return Play(tune, levelKey);
     }
 
     public void SetGlobalVolume(float volume)
